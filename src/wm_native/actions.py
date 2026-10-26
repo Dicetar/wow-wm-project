@@ -216,7 +216,7 @@ class ActionBroker:
             return
         request_id = result.get("request_id")
         status = result.get("status")
-        if not isinstance(request_id, str) or status not in STATUSES:
+        if not isinstance(request_id, str) or not isinstance(status, str) or status not in STATUSES:
             return
         detail = result.get("detail")
         if detail is not None and (
