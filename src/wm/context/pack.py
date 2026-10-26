@@ -65,6 +65,7 @@ def build_session_context_pack(*, player_guid: int, settings: Any = None, client
     character_state = None
     recent_events: list[dict[str, Any]] = []
     native_context_snapshot = None
+    native_self_state: dict[str, Any] | None = None
     memory_context: dict[str, Any] = {"active": [], "source_evidence": [], "excluded": []}
     try:
         from wm.character.memory import load_memory_entries
@@ -104,6 +105,13 @@ def build_session_context_pack(*, player_guid: int, settings: Any = None, client
             )
         except Exception as exc:
             notes.append(f"memory_context: {type(exc).__name__}: {exc}")
+        try:
+            from wm_native.interpretation import interpret_snapshot
+
+            state = interpret_snapshot(native_context_snapshot)
+            native_self_state = state.to_payload() if state is not None else None
+        except Exception as exc:
+            notes.append(f"native_self_state: {type(exc).__name__}: {exc}")
     except Exception as exc:
         notes.append(f"live_context: {type(exc).__name__}: {exc}")
 
@@ -117,6 +125,7 @@ def build_session_context_pack(*, player_guid: int, settings: Any = None, client
         "character_state": character_state,
         "recent_events": recent_events,
         "native_context_snapshot": native_context_snapshot,
+        "native_self_state": native_self_state,
         "memory": memory_context["active"],
         "memory_source_evidence": memory_context["source_evidence"],
         "memory_exclusions": memory_context["excluded"],
@@ -127,6 +136,7 @@ def build_session_context_pack(*, player_guid: int, settings: Any = None, client
             },
             "recent_events": recent_events,
             "native_context_snapshot": native_context_snapshot,
+            "native_self_state": native_self_state,
             "memory_source_evidence": memory_context["source_evidence"],
         },
         "notes": notes,

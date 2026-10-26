@@ -21,6 +21,48 @@ def _iso8601_utc_ms(unix_ms: int) -> str:
     return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def observation_payload(
+    observation: Any,
+    stored: Any,
+    *,
+    source_session_state: str | None,
+    health_age_ms: int | None,
+) -> dict[str, Any]:
+    """The lossless v2.3 payload for one accepted observation.
+
+    Shared by the context loader and the typed interpretation so both read the exact same
+    accepted facts; the envelope adds freshness/provenance, the payload keeps every block.
+    """
+    return {
+        "schema_version": observation.schema_version,
+        "snapshot_state": "valid",
+        "session_epoch": observation.session_epoch,
+        "world_generation": observation.world_generation,
+        "sequence": observation.sequence,
+        "state_revision": observation.state_revision,
+        "observed_at_unix_ms": observation.observed_at_unix_ms,
+        "exported_at_unix_ms": observation.exported_at_unix_ms,
+        "received_at_unix_ms": stored.received_at_unix_ms,
+        "age_ms": stored.age_ms,
+        "position_age_ms": stored.position_age_ms,
+        "source_session_state": source_session_state,
+        "health_age_ms": health_age_ms,
+        "clock_skew_ms": stored.clock_skew_ms,
+        "client_uptime_ms": observation.client_uptime_ms,
+        "position_observed_at_unix_ms": observation.position_observed_at_unix_ms,
+        "position": observation.position.to_payload(),
+        "target": observation.target.to_payload(),
+        "combat": observation.combat.to_payload(),
+        "resources": observation.resources.to_payload(),
+        "death": observation.death.to_payload(),
+        "casting": observation.casting.to_payload(),
+        "channeling": observation.channeling.to_payload(),
+        "last_cast_end": observation.last_cast_end.to_payload(),
+        "auras": observation.auras.to_payload(),
+        "visibility": observation.visibility.to_payload(),
+    }
+
+
 class NativeClientObservationLoader:
     """Implements `wm.context.builder.NativeContextSnapshotLoader`.
 
@@ -52,34 +94,12 @@ class NativeClientObservationLoader:
             "zone_id": observation.zone_id,
             "area_id": observation.area_id,
             "source": "benilla-wm-native",
-            "payload": {
-                "schema_version": observation.schema_version,
-                "snapshot_state": "valid",
-                "session_epoch": observation.session_epoch,
-                "world_generation": observation.world_generation,
-                "sequence": observation.sequence,
-                "state_revision": observation.state_revision,
-                "observed_at_unix_ms": observation.observed_at_unix_ms,
-                "exported_at_unix_ms": observation.exported_at_unix_ms,
-                "received_at_unix_ms": stored.received_at_unix_ms,
-                "age_ms": stored.age_ms,
-                "position_age_ms": stored.position_age_ms,
-                "source_session_state": stats.source_session_state,
-                "health_age_ms": stats.health_age_ms,
-                "clock_skew_ms": stored.clock_skew_ms,
-                "client_uptime_ms": observation.client_uptime_ms,
-                "position_observed_at_unix_ms": observation.position_observed_at_unix_ms,
-                "position": observation.position.to_payload(),
-                "target": observation.target.to_payload(),
-                "combat": observation.combat.to_payload(),
-                "resources": observation.resources.to_payload(),
-                "death": observation.death.to_payload(),
-                "casting": observation.casting.to_payload(),
-                "channeling": observation.channeling.to_payload(),
-                "last_cast_end": observation.last_cast_end.to_payload(),
-                "auras": observation.auras.to_payload(),
-                "visibility": observation.visibility.to_payload(),
-            },
+            "payload": observation_payload(
+                observation,
+                stored,
+                source_session_state=stats.source_session_state,
+                health_age_ms=stats.health_age_ms,
+            ),
         }
 
 

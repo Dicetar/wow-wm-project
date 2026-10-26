@@ -71,6 +71,41 @@ def build_decision_context(
         "objects": perception.get("gameobject_count"),
     }
 
+    # Typed native self state: what the accepted observation proves about the character right
+    # now. Absence stays explicit, and missing facts (affordability, aura polarity,
+    # interruptibility, permissions) are carried as unknowns instead of guesses.
+    native = _as_dict(pack.get("native_self_state"))
+    if not native:
+        try:
+            from wm_native.interpretation import interpret_snapshot
+
+            state = interpret_snapshot(_as_dict(pack.get("native_context_snapshot")))
+            native = state.to_payload() if state is not None else {}
+        except Exception:
+            native = {}
+    native_self_state = {
+        "available": bool(native.get("available")),
+        "reason": native.get("reason"),
+        "player_guid": native.get("player_guid"),
+        "session_epoch": native.get("session_epoch"),
+        "world_generation": native.get("world_generation"),
+        "state_revision": native.get("state_revision"),
+        "observed_at_unix_ms": native.get("observed_at_unix_ms"),
+        "age_ms": native.get("age_ms"),
+        "busy": bool(native.get("busy")),
+        "death": native.get("death") or "unknown",
+        "combat": native.get("combat") or "unknown",
+        "health": native.get("health"),
+        "max_health": native.get("max_health"),
+        "power_type": native.get("power_type"),
+        "power": native.get("power"),
+        "casting": _as_dict(native.get("casting")),
+        "channeling": _as_dict(native.get("channeling")),
+        "last_cast_end": _as_dict(native.get("last_cast_end")),
+        "auras": _as_dict(native.get("auras")),
+        "unknowns": _as_list(native.get("unknowns")),
+    }
+
     character_state = {
         "profile": pack.get("profile"),
         "arc_states": _as_list(pack.get("arc_states"))[:_ARCS_CAP],
@@ -93,6 +128,7 @@ def build_decision_context(
         },
         "location": location,
         "nearby": nearby,
+        "native_self_state": native_self_state,
         "character_state": character_state,
         "recent_events": events,
         "journal_summary": summary,

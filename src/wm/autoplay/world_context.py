@@ -322,6 +322,7 @@ def _compact_session_context(context_pack: dict[str, Any] | None) -> dict[str, A
         "memory": context_pack.get("memory"),
         "prompt_queue": character_state.get("prompt_queue"),
         "native_context_snapshot": generation_input.get("native_context_snapshot"),
+        "native_self_state": context_pack.get("native_self_state"),
         "notes": [f"{str(note).split(':', 1)[0]}:unavailable" for note in context_pack.get("notes", [])],
     })
 

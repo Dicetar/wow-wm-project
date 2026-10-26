@@ -3024,6 +3024,7 @@ def _compact_autoplay_context(context_pack: dict[str, Any], *, opportunity: dict
         "memory": [_compact_context_value(entry, depth=3) for entry in memory if isinstance(entry, dict)],
         "recent_events": [_compact_event(entry) for entry in recent_events[:5] if isinstance(entry, dict)],
         "native_context_snapshot": _compact_context_value(context_pack.get("native_context_snapshot"), depth=4),
+        "native_self_state": _compact_context_value(context_pack.get("native_self_state"), depth=4),
         "source_event": _compact_event(source_event),
         "lane": opportunity.get("lane"),
         "stable_key": opportunity.get("stable_key"),
