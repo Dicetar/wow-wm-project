@@ -21,10 +21,22 @@ MAX_ACTION_DETAIL_CHARS = 200
 DEFAULT_ACTION_DEADLINE_S = 30
 MAX_ACTION_DEADLINE_S = 300
 
+NON_TERMINAL_STATUSES = frozenset({"accepted", "sent"})
+# `launched` is a terminal action state, not gameplay success: the cast completed, but damage,
+# quest progress or any other effect is not established by it.
 TERMINAL_STATUSES = frozenset(
-    {"succeeded", "failed", "rejected", "cancelled", "expired", "unsupported", "unknown"}
+    {
+        "launched",
+        "succeeded",
+        "failed",
+        "rejected",
+        "cancelled",
+        "expired",
+        "unsupported",
+        "unknown",
+    }
 )
-STATUSES = frozenset({"accepted"}) | TERMINAL_STATUSES
+STATUSES = NON_TERMINAL_STATUSES | TERMINAL_STATUSES
 
 # Strict typed argument tables for the permitted intents. An unknown kind or key is refused at
 # admission, never forwarded as a free-form payload.
@@ -72,6 +84,11 @@ class PendingAction:
     sent: bool = False
     status: str = "queued"
     detail: str | None = None
+    # The typed observation facts the admission guard used, so a refusal or admission can prove
+    # which accepted observation it rested on.
+    guarded_by: dict[str, Any] | None = None
+    # Evidence reported by the client for the correlated result (attempt identity, terminal).
+    evidence: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -81,6 +98,7 @@ class ActionResultRecord:
     detail: str | None
     session_epoch: int
     world_generation: int
+    evidence: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)
@@ -116,6 +134,7 @@ class ActionBroker:
         player_guid: int,
         deadline_s: int = DEFAULT_ACTION_DEADLINE_S,
         idempotency_key: str | None = None,
+        guarded_by: dict[str, Any] | None = None,
     ) -> PendingAction:
         normalized = _validate_action(action)
         _require_int(session_epoch, "session_epoch", minimum=1)
@@ -159,6 +178,7 @@ class ActionBroker:
                 player_guid=player_guid,
                 deadline_unix_ms=now_ms + deadline_s * 1000,
                 idempotency_key=idempotency_key,
+                guarded_by=guarded_by,
             )
             self._pending[request_id] = pending
             if idempotency_key is not None:
@@ -171,6 +191,7 @@ class ActionBroker:
             pending = self._pending.get(request_id)
             if pending is not None and not pending.sent:
                 pending.sent = True
+                pending.status = "sent"
                 self._stats.sent += 1
 
     def payload(self, pending: PendingAction) -> dict[str, Any]:
@@ -202,6 +223,7 @@ class ActionBroker:
             not isinstance(detail, str) or len(detail) > MAX_ACTION_DETAIL_CHARS
         ):
             detail = None
+        evidence = _bounded_evidence(result.get("evidence"))
         request_epoch = result.get("session_epoch")
         world_generation = result.get("world_generation")
         with self._lock:
@@ -219,6 +241,7 @@ class ActionBroker:
                 detail=detail,
                 session_epoch=pending.session_epoch,
                 world_generation=pending.world_generation,
+                evidence=evidence,
             )
             if status in TERMINAL_STATUSES:
                 self._pending.pop(request_id, None)
@@ -226,6 +249,7 @@ class ActionBroker:
             else:
                 pending.status = str(status)
                 pending.detail = detail
+                pending.evidence = evidence
 
     def cancel(self, request_id: str) -> bool:
         with self._lock:
@@ -249,19 +273,29 @@ class ActionBroker:
             return True
 
     def on_connection_closed(self) -> None:
-        """A detached link cannot answer anything in flight: record Unknown, never replay."""
+        """A detached link cannot answer anything in flight: record the honest terminal.
+
+        A sent intent is ``unknown`` (the command may have executed); an unsent one is
+        ``cancelled`` because it never reached the link. Nothing is replayed on reconnect.
+        """
         with self._lock:
             for request_id, pending in list(self._pending.items()):
-                if pending.sent:
-                    self._recent[request_id] = ActionResultRecord(
-                        request_id=request_id,
-                        status="unknown",
-                        detail="receiver connection ended before an authoritative result",
-                        session_epoch=pending.session_epoch,
-                        world_generation=pending.world_generation,
-                    )
-                    self._pending.pop(request_id, None)
-                    self._stats.connection_lost += 1
+                status = "unknown" if pending.sent else "cancelled"
+                detail = (
+                    "receiver connection ended before an authoritative result"
+                    if pending.sent
+                    else "receiver connection ended before dispatch"
+                )
+                self._recent[request_id] = ActionResultRecord(
+                    request_id=request_id,
+                    status=status,
+                    detail=detail,
+                    session_epoch=pending.session_epoch,
+                    world_generation=pending.world_generation,
+                    evidence=pending.evidence,
+                )
+                self._pending.pop(request_id, None)
+                self._stats.connection_lost += 1
 
     def expire(self) -> None:
         now_ms = time.time_ns() // 1_000_000
@@ -276,6 +310,7 @@ class ActionBroker:
                     detail="action deadline passed without an authoritative result",
                     session_epoch=pending.session_epoch,
                     world_generation=pending.world_generation,
+                    evidence=pending.evidence,
                 )
                 self._pending.pop(request_id, None)
                 self._stats.expired += 1
@@ -297,6 +332,13 @@ class ActionBroker:
                         -MAX_RECENT_ACTIONS:
                     ]
                 },
+                "recent_evidence": {
+                    request_id: record.evidence
+                    for request_id, record in list(self._recent.items())[
+                        -MAX_RECENT_ACTIONS:
+                    ]
+                    if record.evidence is not None
+                },
                 "stats": {
                     "submitted": self._stats.submitted,
                     "refused": self._stats.refused,
@@ -317,6 +359,31 @@ class ActionBroker:
         for key, request_id in list(self._by_idempotency.items()):
             if request_id not in live:
                 self._by_idempotency.pop(key, None)
+
+
+def _bounded_evidence(value: object) -> dict[str, Any] | None:
+    """Keep only the bounded, typed evidence fields a client may report."""
+    if not isinstance(value, dict):
+        return None
+    attempt_serial = value.get("attempt_serial")
+    cast_count = value.get("cast_count")
+    terminal = value.get("terminal")
+    correlation = value.get("correlation")
+    evidence: dict[str, Any] = {
+        "attempt_serial": (
+            int(attempt_serial)
+            if isinstance(attempt_serial, int) and not isinstance(attempt_serial, bool) and attempt_serial > 0
+            else None
+        ),
+        "cast_count": (
+            int(cast_count)
+            if isinstance(cast_count, int) and not isinstance(cast_count, bool) and 0 <= cast_count <= 255
+            else None
+        ),
+        "terminal": terminal if isinstance(terminal, str) and len(terminal) <= 33 else None,
+        "correlation": correlation if isinstance(correlation, str) and len(correlation) <= 33 else None,
+    }
+    return evidence
 
 
 def _validate_action(action: object) -> dict[str, Any]:

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from typing import Any
 
 from .constants import (
     DEFAULT_IDLE_TIMEOUT_S,
@@ -26,6 +27,7 @@ from .context_adapter import (
     NativeSnapshotLoader,
 )
 from .errors import NativeObservationStartupError
+from .interpretation import NativeSelfState, interpret_store
 from .receiver import DEFAULT_HOST, ObservationServer, ReceiverHealth
 from .store import ObservationStore, SnapshotStatus, StoreStats
 
@@ -38,6 +40,7 @@ class NativeObservationHealth:
     receiver: ReceiverHealth
     store: StoreStats
     snapshot: SnapshotStatus | None
+    self_state: dict[str, Any]
     actions: dict
 
 
@@ -149,8 +152,22 @@ class NativeObservationRuntime:
             receiver=receiver,
             store=self._store.stats(),
             snapshot=snapshot,
+            self_state=self.latest_self_state().to_payload(),
             actions=self._broker.snapshot(),
         )
+
+    def latest_self_state(self, player_guid: int | None = None) -> NativeSelfState:
+        """The typed interpretation of the fresh accepted observation, or its absence reason.
+
+        Owners use this to avoid conflicting actions and to explain refusals; it never returns a
+        stale or retained observation as current truth.
+        """
+        guid = player_guid
+        if guid is None:
+            guid = self._store.allowed_player_guid
+        if guid is None:
+            guid = self._store.stats().active_player_guid
+        return interpret_store(self._store, guid)
 
     def start(self) -> NativeObservationRuntime:
         """Start the receiver once. The server performs the blocking bind on its own thread."""
@@ -221,6 +238,11 @@ class NativeObservationRuntime:
             raise ActionAdmissionError(
                 "stale_scope", "intent world does not match the accepted observation"
             )
+        observed = self.latest_self_state(player_guid)
+        conflict = observed.conflict_for(action)
+        if conflict is not None:
+            code, message = conflict
+            raise ActionAdmissionError(code, message)
         self._broker.expire()
         pending = self._broker.submit(
             action=action,
@@ -229,6 +251,7 @@ class NativeObservationRuntime:
             player_guid=player_guid,
             deadline_s=deadline_s,
             idempotency_key=idempotency_key,
+            guarded_by=observed.provenance(),
         )
         if pending.sent:
             return {
@@ -236,6 +259,7 @@ class NativeObservationRuntime:
                 "sent": True,
                 "status": pending.status,
                 "duplicate": True,
+                "guarded_by": pending.guarded_by,
             }
         request = self._broker.payload(pending)["request"]
         sent = self._server.send_action_request(request)
@@ -245,6 +269,7 @@ class NativeObservationRuntime:
             "request_id": pending.request_id,
             "sent": sent,
             "status": pending.status,
+            "guarded_by": pending.guarded_by,
         }
 
     def cancel_action(self, request_id: str) -> bool:
