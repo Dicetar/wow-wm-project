@@ -12,7 +12,6 @@ Current truth still lives in:
 - [WM Platform Handoff](WM_PLATFORM_HANDOFF.md)
 - [Work Summary](WORK_SUMMARY.md)
 - [Summon and Spell Platform Status](SUMMON_SPELL_PLATFORM_STATUS.md)
-- [Next Chat Handoff](NEXT_CHAT_HANDOFF.md)
 
 ## Product North Star
 

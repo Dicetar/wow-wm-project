@@ -269,7 +269,6 @@ If you use Questie-335 while testing WM custom quests like `910000`, copy `wow_a
 - [Portable Rebuild Notes](docs/repack-rebuild.md)
 - [Program Roadmap](ROADMAP.md) (what WM should become; complements the execution roadmap below)
 - [Roadmap](docs/ROADMAP.md) (current native/control execution path)
-- archived bootstrap-era docs remain under `docs/archive/`
 
 ## Known limitations
 

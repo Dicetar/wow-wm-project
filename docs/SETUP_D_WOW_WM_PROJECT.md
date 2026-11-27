@@ -94,20 +94,14 @@ No extra action needed.
 
 ### Option B — use your real export
 
-Put your real creature export here:
+The real creature export lives here (local only; excluded through `.git/info/exclude`):
 
 ```text
 D:\WOW\wm-project\data\lookup\creature_template_full.json
 ```
 
-Example copy command if your export is already somewhere on disk:
-
-```powershell
-cd D:\WOW\wm-project
-Copy-Item "D:\WOW\db_export_bundles\creature_template_full.json" ".\data\lookup\creature_template_full.json"
-```
-
-Adjust the source path if your real file is elsewhere.
+On this machine the file is already in place, so no copy is needed. On a fresh
+machine, copy your own full `creature_template` export to that path.
 
 ## Verify
 

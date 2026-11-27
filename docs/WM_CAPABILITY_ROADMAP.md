@@ -4,7 +4,7 @@ Status: `ACTIVE_DIRECTION`
 Created: 2026-05-29
 Repository: `wm-project`
 Companion to: `docs/WM_MAIN_DESIGN_DOCUMENT.md` (architecture reference)
-Supersedes the *priorities* (not the facts) in: `docs/NEXT_SESSION_HANDOFF_2026_05_27.md`
+Supersedes the *priorities* (not the facts) of the May 2026 session handoffs (since removed).
 
 This document sets capability direction. It is feature-first. It assumes the existing
 safeguards (control contracts, dry-run, policy gates, native C++ validation, audit,

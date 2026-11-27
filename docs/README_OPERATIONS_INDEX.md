@@ -38,7 +38,6 @@ The repo uses a Diataxis-style split:
 ## Current State / Handoff
 
 - [WM Platform Handoff](WM_PLATFORM_HANDOFF.md) - best first-read for current WM platform state
-- [Next Chat Handoff](NEXT_CHAT_HANDOFF.md) - compact continuation brief for a fresh chat
 - [Work Summary](WORK_SUMMARY.md) - compact summary of what the repo has built
 - [Summon and Spell Platform Status](SUMMON_SPELL_PLATFORM_STATUS.md) - current summon/spell truth source
 - [WM Control Panel + LM Studio V1](CONTROL_PANEL_LM_STUDIO_V1.md) - local control panel, schema workbench, LM Studio draft lifecycle, and known gaps
@@ -107,11 +106,9 @@ These files are useful history, but they are not the current roadmap:
 
 - [Phase 2 Contextual Quest Generation](PHASE2_CONTEXTUAL_QUEST_GENERATION.md)
 - [Quest Publish Plan V1](QUEST_PUBLISH_PLAN_V1.md)
-- [Content Candidates V1](CONTENT_CANDIDATES_V1.md)
-- [Content Candidates V2](CONTENT_CANDIDATES_V2.md)
 - [Content Candidates V4](CONTENT_CANDIDATES_V4.md)
 
-Use [Roadmap](ROADMAP.md), [WM Platform Handoff](WM_PLATFORM_HANDOFF.md), and [Work Summary](WORK_SUMMARY.md) for active direction. `part1_transcript.md` is historical transcript material even though it is not under `docs/archive/`.
+Use [Roadmap](ROADMAP.md), [WM Platform Handoff](WM_PLATFORM_HANDOFF.md), and [Work Summary](WORK_SUMMARY.md) for active direction.
 
 ## Templates
 
