@@ -207,7 +207,7 @@
         "follow_angle",
         "map_id", "x", "y", "z", "orientation", "use_template_faction"
       ],
-      "notes": "Spawns a temporary WM-owned creature and records its live GUID. Default placement is near the selected player; supply x/y/z together for exact placement on that player's map. Set use_template_faction=true for ordinary hostile/neutral template behavior instead of player faction. Host name resolution must resolve creature_name before native submission."
+      "notes": "Spawns a temporary WM-owned creature and records it in wm_bridge_world_object with LiveGUIDLow. Default placement is near the selected player; supply x/y/z together for exact placement on that player's map. Set use_template_faction=true for ordinary hostile/neutral template behavior instead of player faction. Host name resolution must resolve creature_name before native submission."
     },
     "creature_despawn": {
       "required_any": [

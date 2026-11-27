@@ -684,9 +684,13 @@ def test_voice_world_digest_drops_heavy_sections():
         "events": {"recent_wm_chat": [{"m": 1}, {"m": 2}, {"m": 3}, {"m": 4}], "recent_global": [1, 2, 3]},
         "database": {"online_characters": list(range(25)), "active_quests": list(range(25))},
         "session_context_pack": {"big": "blob"},
+        "world_read": {"tool": "nearby_creatures", "result": [1]},
+        "author_notes": {"notes": ["prefers undead"]},
     }
     digest = _voice_world_digest(full)
-    assert set(digest.keys()) == {"live_location", "perception", "recent_wm_chat"}
+    assert set(digest.keys()) == {"live_location", "perception", "recent_wm_chat", "world_read", "author_notes"}
+    assert digest["world_read"] == full["world_read"]
+    assert digest["author_notes"] == full["author_notes"]
     assert digest["live_location"]["zone_name"] == "Westfall"
     assert "x" not in digest["live_location"]  # coordinates dropped from voice digest
     assert digest["perception"]["creature_count"] == 7
@@ -1603,7 +1607,9 @@ def test_chat_reply_uses_text_schema_mode_and_short_output(tmp_path: Path):
     assert request_payload["authoritative_player_identity"]["player_guid"] == 5408
     # The voice gets only the trimmed digest; the verb manifest is no longer sent.
     assert "wm_tools" not in request_payload
-    assert set(request_payload["world_context"].keys()) == {"live_location", "perception", "recent_wm_chat"}
+    assert set(request_payload["world_context"].keys()) == {
+        "live_location", "perception", "recent_wm_chat", "world_read", "author_notes",
+    }
 
 
 def test_qwen_chat_gets_larger_completion_budget():

@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 class RuntimeDllGuardTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("powershell"), "Windows PowerShell is not installed")
     def test_guard_passes_and_fails_on_hash_mismatch(self) -> None:
         root = Path(".tmp/runtime_dll_guard")
         if root.exists():

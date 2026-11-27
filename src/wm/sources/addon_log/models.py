@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -169,7 +170,19 @@ class AddonLogScanResult:
 
 def fingerprint_for_path(path: Path) -> str:
     stat = path.stat()
-    return f"{path.resolve()}:{int(stat.st_dev)}:{int(stat.st_ino)}:{int(getattr(stat, 'st_ctime_ns', 0))}"
+    return f"{path.resolve()}:{int(stat.st_dev)}:{int(stat.st_ino)}:{_creation_time_ns(stat)}"
+
+
+def _creation_time_ns(stat: os.stat_result) -> int:
+    # The fingerprint must identify the file, not its latest write. On POSIX
+    # st_ctime is the inode-change time and moves on every append, which would
+    # make the tailer re-read the whole log; only Windows reports creation there.
+    birthtime_ns = getattr(stat, "st_birthtime_ns", None)
+    if birthtime_ns is not None:
+        return int(birthtime_ns)
+    if os.name == "nt":
+        return int(getattr(stat, "st_ctime_ns", 0))
+    return 0
 
 
 def payload_timestamp_to_iso(value: str | None) -> str:
