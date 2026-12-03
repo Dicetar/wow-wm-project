@@ -53,8 +53,13 @@ Installed: RustWrath rw_native v5 + `rw_native_bridge.lua`; `wm_content_upsert_r
 - Note: WM's own `.env` says `WM_WORLD_DB_PORT=3306`; BridgeLab's MySQL is 33307 and the
   BridgeLab launchers (`.wm-bootstrap/state/launcher/*.bat`) set it. Run WM with those.
 
-Still open (the ticket's acceptance):
+- WORKING: `wm.items.live_publish --mode apply` of item 910016 (slot from
+  `wm.reserved.commands allocate`) went live through the lane (request 4, "insert Lens of the
+  Live Upsert") and the item was given to Firna with no restart.
+- WORKING: a `spell_linked_spell` row (857500 -> 857501, cast link) refreshed through
+  `request_live_spell_refresh` changed behaviour in game: the bolt applied the burn on a level 17
+  creature. Deleting the row and refreshing again removed it.
 
-1. `wm.items.live_publish --mode apply` of a new managed item, then the item granted as a quest
-   reward with no restart.
-2. A shell spell's link/proc publish changing its behaviour in game, and its rollback.
+Not covered: a quest reward needs live quests (quest_template is still startup-only), so the item
+was granted directly. `live_publish --summary` still prints "restart recommended" and the
+runtime-sync note after a lane upsert; it should report the native receipt instead.
