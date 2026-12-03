@@ -1,7 +1,6 @@
 # H01-08 WM live publisher handoff
 
-Status: PARTIAL — the lane is WORKING live on BridgeLab (2026-12-03); the full publish-to-reward
-proof is still open (see "Live proof").
+Status: WORKING — accepted live on BridgeLab (2026-12-03): publish, quest reward, spell link refresh.
 Branch: `feat/h01-08-wm-live-publisher`. RustWrath side: `Dicetar/RustWrath` H01 (rw_native DLL,
 `integrations/ale/rw_native_bridge.lua`).
 
@@ -60,6 +59,12 @@ Installed: RustWrath rw_native v5 + `rw_native_bridge.lua`; `wm_content_upsert_r
   `request_live_spell_refresh` changed behaviour in game: the bolt applied the burn on a level 17
   creature. Deleting the row and refreshing again removed it.
 
-Not covered: a quest reward needs live quests (quest_template is still startup-only), so the item
-was granted directly. `live_publish --summary` still prints "restart recommended" and the
+- WORKING (quest reward): WM republished Night Watcher's Lens (910006) from its own draft
+  (`control/examples/items/night_watchers_lens.json`, content unchanged) with `live_publish
+  --mode apply`; the lane request reached `done` ("replace Night Watcher's Lens") and quest
+  910021 ("Bounty: Nightbane Dark Runner"), which rewards that slot, gave Firna the item with no
+  restart.
+
+Limit: quest_template is startup-only, so a quest can only reward a live-published item if it
+already pointed at that slot when the server started (WM's pre-seeded slots work that way). `live_publish --summary` still prints "restart recommended" and the
 runtime-sync note after a lane upsert; it should report the native receipt instead.
