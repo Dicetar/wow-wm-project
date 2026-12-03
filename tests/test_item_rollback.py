@@ -35,6 +35,7 @@ class RecordingItemRollback(ItemRollback):
         super().__init__(
             client=FakeMysqlClient(rows=rows),  # type: ignore[arg-type]
             settings=Settings(world_db_name="acore_world"),
+            live_upsert=lambda **_kwargs: {"ok": True, "outcome": "applied", "status": "done"},
         )
         self.executed: list[str] = []
 

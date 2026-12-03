@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from wm.config import Settings
+from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
 from wm.db.mysql_cli import MysqlCliClient
 from wm.events.models import ExecutionResult
 from wm.events.models import ExecutionStepResult
@@ -48,6 +49,7 @@ class ReactionExecutor:
         reactive_store: ReactiveQuestStore | None = None,
         reactive_runtime: ReactiveQuestRuntimeManager | None = None,
         native_bridge_actions: NativeBridgeActionClient | None = None,
+        live_upsert: Callable[..., dict[str, Any]] | None = None,
     ) -> None:
         self.client = client
         self.settings = settings
@@ -62,6 +64,7 @@ class ReactionExecutor:
         self.item_publisher = ItemPublisher(client=client, settings=settings)
         self.spell_publisher = SpellPublisher(client=client, settings=settings)
         self.native_bridge_actions = native_bridge_actions or NativeBridgeActionClient(client=client, settings=settings)
+        self.live_upsert = live_upsert or request_live_content_upsert
 
     def execute(self, *, plan: ReactionPlan, mode: str) -> ExecutionResult:
         if mode not in {"dry-run", "apply"}:
@@ -339,9 +342,21 @@ class ReactionExecutor:
                 self._prepare_reserved_slot(plan=plan, payload=payload, source_quest_id=None)
             draft = _build_item_draft(clean_payload)
             publish_result = self.item_publisher.publish(draft=draft, mode=mode)
+            details = publish_result.to_dict()
             if mode == "apply" and publish_result.applied:
+                native_receipt = self.live_upsert(
+                    client=self.client,
+                    settings=self.settings,
+                    mode=mode,
+                    table="item_template",
+                    entry=int(draft.item_entry),
+                    idempotency_key=content_idempotency_key(operation="item.publish", table="item_template", entry=draft.item_entry, version=str(getattr(publish_result, "snapshot_preview", {}).get("existing_item_template", []))),
+                )
+                details["native_receipt"] = native_receipt
+                details["applied"] = bool(native_receipt.get("ok"))
+            if mode == "apply" and details.get("applied"):
                 self._emit_action_event(plan=plan, event_type="item_published", event_value=str(draft.item_entry))
-                return ExecutionStepResult(kind="item_publish", status="applied", details=publish_result.to_dict())
+                return ExecutionStepResult(kind="item_publish", status="applied", details=details)
             if mode == "dry-run":
                 return ExecutionStepResult(
                     kind="item_publish",
@@ -351,7 +366,7 @@ class ReactionExecutor:
                         slot_payload=slot_payload,
                     ),
                 )
-            return ExecutionStepResult(kind="item_publish", status="failed", details=publish_result.to_dict())
+            return ExecutionStepResult(kind="item_publish", status="failed", details=details)
 
         if action_kind == "spell_publish":
             clean_payload = _strip_internal_payload_fields(payload)
@@ -360,9 +375,21 @@ class ReactionExecutor:
                 self._prepare_reserved_slot(plan=plan, payload=payload, source_quest_id=None)
             draft = _build_spell_draft(clean_payload)
             publish_result = self.spell_publisher.publish(draft=draft, mode=mode)
+            details = publish_result.to_dict()
             if mode == "apply" and publish_result.applied:
+                native_receipt = self.live_upsert(
+                    client=self.client,
+                    settings=self.settings,
+                    mode=mode,
+                    table="spell_dbc",
+                    entry=int(draft.spell_entry),
+                    idempotency_key=content_idempotency_key(operation="spell.publish", table="spell_dbc", entry=draft.spell_entry, version=str(getattr(publish_result, "snapshot_preview", {}))),
+                )
+                details["native_receipt"] = native_receipt
+                details["applied"] = bool(native_receipt.get("ok"))
+            if mode == "apply" and details.get("applied"):
                 self._emit_action_event(plan=plan, event_type="spell_published", event_value=str(draft.spell_entry))
-                return ExecutionStepResult(kind="spell_publish", status="applied", details=publish_result.to_dict())
+                return ExecutionStepResult(kind="spell_publish", status="applied", details=details)
             if mode == "dry-run":
                 return ExecutionStepResult(
                     kind="spell_publish",
@@ -372,7 +399,7 @@ class ReactionExecutor:
                         slot_payload=slot_payload,
                     ),
                 )
-            return ExecutionStepResult(kind="spell_publish", status="failed", details=publish_result.to_dict())
+            return ExecutionStepResult(kind="spell_publish", status="failed", details=details)
 
         raise ValueError(f"Unsupported action kind: {action_kind}")
 

@@ -50,4 +50,5 @@ namespace WmBridge
     void RegisterWmBridgeSpawnActions(ActionRegistry& registry);
     void RegisterWmBridgeGossipActions(ActionRegistry& registry);
     void RegisterWmBridgeDebugActions(ActionRegistry& registry);
+    void RegisterWmBridgeContentActions(ActionRegistry& registry);
 }

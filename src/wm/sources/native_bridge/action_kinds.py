@@ -114,6 +114,7 @@ NATIVE_ACTION_KINDS: tuple[NativeActionKind, ...] = (
     NativeActionKind("area_trigger_marker_set", "environment", "medium", description="Set a scoped area trigger marker."),
     NativeActionKind("area_trigger_marker_clear", "environment", "low", description="Clear a scoped area trigger marker."),
     NativeActionKind("context_snapshot_request", "environment", "low", implemented=True, default_enabled=True, description="Request an on-demand native context snapshot.", proof_status="WORKING", auto_apply_allowed=True),
+    NativeActionKind("content_upsert", "content", "high", implemented=True, default_enabled=True, description="Apply one managed item or spell template through the live native upsert.", proof_status="PARTIAL"),
     NativeActionKind("group_invite_player", "social", "medium", description="Invite the scoped player to a group."),
     NativeActionKind("group_remove_player", "social", "medium", description="Remove the scoped player from a group."),
     NativeActionKind("duel_request_hint", "social", "low", description="Send a duel prompt/hint."),

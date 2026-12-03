@@ -8,6 +8,7 @@ import sys
 from typing import Any
 
 from wm.config import Settings
+from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
 from wm.db.mysql_cli import MysqlCliClient
 from wm.runtime_sync import RuntimeSyncResult, sync_runtime_after_publish
 from wm.spells.publish import SpellPublisher, _demo_draft, load_managed_spell_draft
@@ -110,6 +111,18 @@ def main(argv: list[str] | None = None) -> int:
     client = MysqlCliClient()
     publisher = SpellPublisher(client=client, settings=settings)
     publish_result = publisher.publish(draft=draft, mode=args.mode)
+    publish_payload = publish_result.to_dict()
+    if args.mode == "apply" and publish_result.applied:
+        native_receipt = request_live_content_upsert(
+            client=client,
+            settings=settings,
+            mode=args.mode,
+            table="spell_dbc",
+            entry=int(draft.spell_entry),
+            idempotency_key=content_idempotency_key(operation="spell.publish", table="spell_dbc", entry=draft.spell_entry, version=str(publish_result.snapshot_preview)),
+        )
+        publish_payload["native_receipt"] = native_receipt
+        publish_payload["applied"] = bool(native_receipt.get("ok"))
     runtime_sync_result = _sync_runtime(
         settings=settings,
         mode=args.mode,
@@ -118,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     result = LiveSpellPublishResult(
         mode=args.mode,
-        publish=publish_result.to_dict(),
+        publish=publish_payload,
         runtime_sync=runtime_sync_result.to_dict(),
         restart_recommended=bool(runtime_sync_result.restart_recommended),
     )
@@ -136,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
 
     publish_ok = bool(publish_result.validation.get("ok", False) and publish_result.preflight.get("ok", False))
     if args.mode == "apply":
-        publish_ok = publish_ok and bool(publish_result.applied)
+        publish_ok = publish_ok and bool(publish_payload.get("applied", False))
     runtime_ok = bool(runtime_sync_result.overall_ok)
     return 0 if publish_ok and runtime_ok else 2
 

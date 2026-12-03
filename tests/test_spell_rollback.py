@@ -22,7 +22,11 @@ class RecordingSpellRollback(SpellRollback):
         columns: dict[str, set[str]] | None = None,
         active_grant_count: int = 0,
     ) -> None:
-        super().__init__(client=FakeMysqlClient(), settings=Settings(world_db_name="acore_world"))  # type: ignore[arg-type]
+        super().__init__(
+            client=FakeMysqlClient(),
+            settings=Settings(world_db_name="acore_world"),
+            live_upsert=lambda **_kwargs: {"ok": True, "outcome": "applied", "status": "done"},
+        )  # type: ignore[arg-type]
         self.rows = rows or []
         self.tables = tables or {"spell_linked_spell": True, "spell_proc": True, "wm_spell_grant": True}
         self.columns = columns or {

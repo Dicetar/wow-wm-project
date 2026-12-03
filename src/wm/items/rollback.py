@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Callable
 
 from wm.config import Settings
+from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
 from wm.db.mysql_cli import MysqlCliClient, MysqlCliError
 from wm.runtime_sync import RuntimeSyncResult, sync_runtime_after_publish
 
@@ -35,6 +36,7 @@ class ItemRollbackResult:
     restart_recommended: bool
     ok: bool
     issues: list[ItemRollbackIssue]
+    native_receipt: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -48,13 +50,21 @@ class ItemRollbackResult:
             "restart_recommended": self.restart_recommended,
             "ok": self.ok,
             "issues": [issue.to_dict() for issue in self.issues],
+            "native_receipt": self.native_receipt,
         }
 
 
 class ItemRollback:
-    def __init__(self, *, client: MysqlCliClient, settings: Settings) -> None:
+    def __init__(
+        self,
+        *,
+        client: MysqlCliClient,
+        settings: Settings,
+        live_upsert: Callable[..., dict[str, Any]] | None = None,
+    ) -> None:
         self.client = client
         self.settings = settings
+        self.live_upsert = live_upsert or request_live_content_upsert
 
     def rollback(
         self,
@@ -68,6 +78,7 @@ class ItemRollback:
             raise ValueError(f"Unsupported rollback mode: {mode}")
 
         issues: list[ItemRollbackIssue] = []
+        native_receipt: dict[str, Any] = {}
         snapshot_rows = self._query_world(
             "SELECT `id`, `snapshot_json` FROM `wm_rollback_snapshot` "
             "WHERE `artifact_type` = 'item' "
@@ -253,6 +264,16 @@ class ItemRollback:
                     ok=False,
                     issues=issues,
                 )
+            native_receipt = self.live_upsert(
+                client=self.client,
+                settings=self.settings,
+                mode=mode,
+                table="item_template",
+                entry=int(item_entry),
+                idempotency_key=content_idempotency_key(operation="item.rollback", table="item_template", entry=item_entry, version=str(snapshot_id)),
+            )
+            if not native_receipt.get("ok"):
+                issues.append(ItemRollbackIssue(path="native_receipt", message=str(native_receipt.get("error") or native_receipt.get("outcome"))))
             runtime_sync = _sync_runtime(
                 settings=self.settings,
                 mode=mode,
@@ -266,11 +287,12 @@ class ItemRollback:
             snapshot_found=True,
             snapshot_id=snapshot_id,
             restored_action=restored_action,
-            applied=(mode == "apply"),
+            applied=(mode == "apply" and not issues),
             runtime_sync=runtime_sync.to_dict(),
             restart_recommended=bool(runtime_sync.restart_recommended),
             ok=not issues and bool(runtime_sync.overall_ok),
             issues=issues,
+            native_receipt=native_receipt,
         )
 
     def _query_world(self, sql: str) -> list[dict[str, Any]]:

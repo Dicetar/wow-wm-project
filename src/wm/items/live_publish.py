@@ -8,6 +8,7 @@ import sys
 from typing import Any
 
 from wm.config import Settings
+from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
 from wm.db.mysql_cli import MysqlCliClient
 from wm.items.publish import ItemPublisher, _demo_draft, load_managed_item_draft
 from wm.runtime_sync import RuntimeSyncResult, sync_runtime_after_publish
@@ -110,6 +111,18 @@ def main(argv: list[str] | None = None) -> int:
     client = MysqlCliClient()
     publisher = ItemPublisher(client=client, settings=settings)
     publish_result = publisher.publish(draft=draft, mode=args.mode)
+    publish_payload = publish_result.to_dict()
+    if args.mode == "apply" and publish_result.applied:
+        native_receipt = request_live_content_upsert(
+            client=client,
+            settings=settings,
+            mode=args.mode,
+            table="item_template",
+            entry=int(draft.item_entry),
+            idempotency_key=content_idempotency_key(operation="item.publish", table="item_template", entry=draft.item_entry, version=str(publish_result.snapshot_preview.get("existing_item_template", []))),
+        )
+        publish_payload["native_receipt"] = native_receipt
+        publish_payload["applied"] = bool(native_receipt.get("ok"))
     runtime_sync_result = _sync_runtime(
         settings=settings,
         mode=args.mode,
@@ -118,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     result = LiveItemPublishResult(
         mode=args.mode,
-        publish=publish_result.to_dict(),
+        publish=publish_payload,
         runtime_sync=runtime_sync_result.to_dict(),
         restart_recommended=bool(runtime_sync_result.restart_recommended),
     )
@@ -133,7 +146,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"output_json: {args.output_json}")
     else:
         print(raw)
-    publish_ok = bool(publish_result.preflight.get("ok", False) and publish_result.validation.get("ok", False))
+    publish_ok = bool(publish_payload.get("preflight", {}).get("ok", False) and publish_payload.get("validation", {}).get("ok", False))
+    if args.mode == "apply":
+        publish_ok = publish_ok and bool(publish_payload.get("applied", False))
     runtime_ok = bool(runtime_sync_result.overall_ok)
     return 0 if publish_ok and runtime_ok else 2
 

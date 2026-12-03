@@ -21,6 +21,7 @@ namespace
         {
             WmBridge::ActionRegistry r;
             WmBridge::RegisterWmBridgeDebugActions(r);
+            WmBridge::RegisterWmBridgeContentActions(r);
             WmBridge::RegisterWmBridgeEnvironmentActions(r);
             WmBridge::RegisterWmBridgeQuestActions(r);
             WmBridge::RegisterWmBridgePlayerActions(r);
