@@ -1,8 +1,9 @@
 # H01-08 WM live publisher handoff
 
-Status: PARTIAL — source complete and unit-tested; BridgeLab live proof needs the owner (DLL load).
+Status: PARTIAL — the lane is WORKING live on BridgeLab (2026-12-03); the full publish-to-reward
+proof is still open (see "Live proof").
 Branch: `feat/h01-08-wm-live-publisher`. RustWrath side: `Dicetar/RustWrath` H01 (rw_native DLL,
-`integrations/ale/rw_native.lua`).
+`integrations/ale/rw_native_bridge.lua`).
 
 ## What changed on 2026-12-03 (second pass, Claude Opus 5.5)
 
@@ -40,14 +41,20 @@ Items still use `item_template`.
 - Whole suite in this environment: 1038 passed; 8 failures and 16 collection errors are missing
   local packages (`typing_extensions`, panel route deps), identical on `main`.
 
-## Owner steps for the live proof
+## Live proof (BridgeLab, 2026-12-03, owner present)
 
-1. RustWrath: build and load the rw_native DLL (`integrations/native/rw_native/README.md`), copy
-   `integrations/ale/rw_native.lua` to `run/lua_scripts`.
-2. Apply `sql/bootstrap/wm_content_upsert.sql` to `acore_world`.
-3. Copy `ale_scripts/wm_content_upsert.lua` to `run/lua_scripts`, then `.reload ALE`; the console
-   prints `[wm_content_upsert] polling ...`.
-4. `wm.items.live_publish --mode apply` a new managed item; the request row reaches `done`; grant
-   it as a quest reward with no restart (H01-08 acceptance).
-5. Publish a shell spell's link/proc rows; both refresh requests reach `done`; the behaviour
-   changes in game. Roll it back the same way.
+Installed: RustWrath rw_native v5 + `rw_native_bridge.lua`; `wm_content_upsert_request` in
+`acore_world`; `ale_scripts/wm_content_upsert.lua` in `run/lua_scripts`.
+
+- WORKING: `request_live_content_upsert(item_template, 810900)` through `ContentUpsertClient`:
+  request 1 claimed and `done` within 1 s ("replace H01 Test Blade").
+- WORKING: `request_live_spell_refresh(857501)`: `spell_linked_spell` and `spell_proc` refresh
+  requests both `done` (`entries=0`; the test spell has no rows).
+- Note: WM's own `.env` says `WM_WORLD_DB_PORT=3306`; BridgeLab's MySQL is 33307 and the
+  BridgeLab launchers (`.wm-bootstrap/state/launcher/*.bat`) set it. Run WM with those.
+
+Still open (the ticket's acceptance):
+
+1. `wm.items.live_publish --mode apply` of a new managed item, then the item granted as a quest
+   reward with no restart.
+2. A shell spell's link/proc publish changing its behaviour in game, and its rollback.

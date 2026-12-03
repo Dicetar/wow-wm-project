@@ -4,7 +4,7 @@ WM live content upsert consumer (H01-08).
 WM inserts typed requests into the world table `wm_content_upsert_request`
 (sql/bootstrap/wm_content_upsert.sql): a table name from a fixed list and a positive entry. This
 script claims them and makes the row live through RustWrath's rw_native bridge
-(integrations/ale/rw_native.lua in RustWrath, global `rw_native_apply`), which also sends the
+(integrations/ale/rw_native_bridge.lua in RustWrath, global `rw_native_apply`), which also sends the
 RWNATIVE client notice. It writes the outcome back for WM to read: done, failed, expired or
 uncertain.
 
@@ -14,7 +14,7 @@ CreateLuaEvent callback runs in ALE's global event processor after the map updat
 loads with .reload ALE; a C++ handler would need a worldserver rebuild.
 
 Install: copy to the server's run/lua_scripts, after sql/bootstrap/wm_content_upsert.sql is
-applied to the world DB and RustWrath's rw_native.lua is installed; then .reload ALE. Without the
+applied to the world DB and RustWrath's rw_native_bridge.lua is installed; then .reload ALE. Without the
 table this file only prints a line. Without the rw_native module, requests fail with a reason.
 
 Every statement is built from integers read from the table (RequestID, Entry) and the fixed table
@@ -87,7 +87,7 @@ local function process_one()
         return true
     end
     if type(rw_native_apply) ~= "function" then
-        finish(request_id, "failed", "rw_native bridge is not loaded (install the DLL and rw_native.lua, then .reload ALE)")
+        finish(request_id, "failed", "rw_native bridge is not loaded (install the DLL and rw_native_bridge.lua, then .reload ALE)")
         return true
     end
 
