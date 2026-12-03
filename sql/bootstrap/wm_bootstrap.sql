@@ -308,8 +308,7 @@ INSERT INTO wm_bridge_action_policy (ActionKind, Profile, Enabled, MaxRiskLevel,
 ('debug_ping', 'default', 1, 'low', 1000, 10, 1),
 ('debug_echo', 'default', 1, 'low', 1000, 10, 1),
 ('debug_fail', 'default', 1, 'low', 1000, 10, 1),
-('context_snapshot_request', 'default', 1, 'low', 1000, 10, 0),
-('content_upsert', 'default', 1, 'high', 0, 10, 0)
+('context_snapshot_request', 'default', 1, 'low', 1000, 10, 0)
 ON DUPLICATE KEY UPDATE
     Enabled = VALUES(Enabled),
     MaxRiskLevel = VALUES(MaxRiskLevel),

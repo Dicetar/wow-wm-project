@@ -8,7 +8,7 @@ import sys
 from typing import Any
 
 from wm.config import Settings
-from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
+from wm.content.live_upsert import request_live_spell_refresh
 from wm.db.mysql_cli import MysqlCliClient
 from wm.runtime_sync import RuntimeSyncResult, sync_runtime_after_publish
 from wm.spells.publish import SpellPublisher, _demo_draft, load_managed_spell_draft
@@ -113,13 +113,14 @@ def main(argv: list[str] | None = None) -> int:
     publish_result = publisher.publish(draft=draft, mode=args.mode)
     publish_payload = publish_result.to_dict()
     if args.mode == "apply" and publish_result.applied:
-        native_receipt = request_live_content_upsert(
+        # The publish wrote the shell's spell_linked_spell and spell_proc rows; refresh both live.
+        native_receipt = request_live_spell_refresh(
             client=client,
             settings=settings,
             mode=args.mode,
-            table="spell_dbc",
-            entry=int(draft.spell_entry),
-            idempotency_key=content_idempotency_key(operation="spell.publish", table="spell_dbc", entry=draft.spell_entry, version=str(publish_result.snapshot_preview)),
+            spell_entry=int(draft.spell_entry),
+            operation="spell.publish",
+            version=str(publish_result.snapshot_preview),
         )
         publish_payload["native_receipt"] = native_receipt
         publish_payload["applied"] = bool(native_receipt.get("ok"))

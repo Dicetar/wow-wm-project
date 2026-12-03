@@ -15,7 +15,6 @@ from wm.sources.native_bridge.payload_contract import validate_native_action_pay
 
 
 TERMINAL_ACTION_STATUSES = {"done", "failed", "rejected", "expired", "uncertain"}
-CONTENT_UPSERT_TABLES = {"item_template", "spell_dbc"}
 
 
 @dataclass(slots=True)
@@ -222,37 +221,6 @@ class NativeBridgeActionClient:
             raise RuntimeError(f"Native bridge action request {request_id} disappeared.")
         return last
 
-    def submit_and_wait_content_upsert(
-        self,
-        *,
-        idempotency_key: str,
-        player_guid: int,
-        table: str,
-        entry: int,
-        created_by: str = "wm.content",
-        timeout_seconds: float | None = None,
-        poll_seconds: float | None = None,
-    ) -> NativeBridgeActionRequest:
-        if table not in CONTENT_UPSERT_TABLES:
-            raise ValueError(f"Unsupported content upsert table: {table}")
-        if int(entry) <= 0:
-            raise ValueError("Content upsert entry must be positive")
-        request = self.submit(
-            idempotency_key=idempotency_key,
-            player_guid=int(player_guid),
-            action_kind="content_upsert",
-            payload={"table": table, "entry": int(entry)},
-            created_by=created_by,
-            risk_level="high",
-            expires_seconds=60,
-            max_attempts=1,
-        )
-        return self.wait(
-            request_id=request.request_id,
-            timeout_seconds=timeout_seconds,
-            poll_seconds=poll_seconds,
-        )
-
     def enable_player_scope(
         self,
         *,
@@ -339,35 +307,6 @@ class NativeBridgeActionClient:
             database=self.settings.world_db_name,
             sql=sql,
         )
-
-
-def content_upsert_receipt(request: NativeBridgeActionRequest) -> dict[str, Any]:
-    status = request.status
-    if status == "done":
-        outcome = "applied"
-        ok = True
-    elif status == "failed":
-        outcome = "failed"
-        ok = False
-    elif status == "rejected":
-        outcome = "rejected"
-        ok = False
-    elif status == "expired":
-        outcome = "expired"
-        ok = False
-    elif status == "uncertain":
-        outcome = "uncertain"
-        ok = False
-    else:
-        outcome = "uncertain"
-        ok = False
-    return {
-        "ok": ok,
-        "outcome": outcome,
-        "status": status,
-        "request": request.to_dict(),
-        "error": request.error_text,
-    }
 
 
 def _row_to_request(row: dict[str, Any]) -> NativeBridgeActionRequest:

@@ -719,13 +719,6 @@
       ],
       "notes": "Clears a WM zone weather override. Not implemented until lab-hardened."
     },
-    "content_upsert": {
-      "required": [
-        "table",
-        "entry"
-      ],
-      "notes": "Applies exactly one managed item_template or capability-gated spell_dbc entry through rw_native. table must be item_template or spell_dbc; entry must be a positive integer. The request remains scoped to the selected player for the completion receipt and RWNATIVE notification."
-    },
     "context_snapshot_request": {
       "required": [],
       "required_any": [],

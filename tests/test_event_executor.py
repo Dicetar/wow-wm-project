@@ -283,6 +283,7 @@ class ReactionExecutorTests(unittest.TestCase):
         executor.item_publisher = FakePublisher()
         executor.spell_publisher = FakePublisher()
         executor.live_upsert = lambda **_kwargs: {"ok": True, "outcome": "applied", "status": "done"}
+        executor.live_spell_refresh = lambda **_kwargs: {"ok": True, "outcome": "applied", "status": "done"}
 
         result = executor.execute(plan=self._plan(), mode="apply")
 

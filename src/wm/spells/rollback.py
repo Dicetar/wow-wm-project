@@ -9,7 +9,7 @@ import sys
 from typing import Any, Callable
 
 from wm.config import Settings
-from wm.content.live_upsert import content_idempotency_key, request_live_content_upsert
+from wm.content.live_upsert import request_live_spell_refresh
 from wm.db.mysql_cli import MysqlCliClient, MysqlCliError
 from wm.runtime_sync import RuntimeCommandResult, RuntimeSyncResult, SoapRuntimeClient
 from wm.spells.publish import (
@@ -75,7 +75,7 @@ class SpellRollback:
     ) -> None:
         self.client = client
         self.settings = settings
-        self.live_upsert = live_upsert or request_live_content_upsert
+        self.live_upsert = live_upsert or request_live_spell_refresh
 
     def rollback(
         self,
@@ -309,13 +309,14 @@ class SpellRollback:
                     ok=False,
                     issues=issues,
                 )
+            # The rollback restored the shell's spell_linked_spell and spell_proc rows; refresh both.
             native_receipt = self.live_upsert(
                 client=self.client,
                 settings=self.settings,
                 mode=mode,
-                table="spell_dbc",
-                entry=int(spell_entry),
-                idempotency_key=content_idempotency_key(operation="spell.rollback", table="spell_dbc", entry=spell_entry, version=str(snapshot_id)),
+                spell_entry=int(spell_entry),
+                operation="spell.rollback",
+                version=str(snapshot_id),
             )
             if not native_receipt.get("ok"):
                 issues.append(SpellRollbackIssue(path="native_receipt", message=str(native_receipt.get("error") or native_receipt.get("outcome"))))

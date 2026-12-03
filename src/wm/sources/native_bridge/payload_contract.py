@@ -57,13 +57,6 @@ def validate_native_action_payload(
     if not contract:
         return issues
     data = payload or {}
-    if action_kind == "content_upsert":
-        table = data.get("table")
-        entry = data.get("entry")
-        if table not in {"item_template", "spell_dbc"}:
-            issues.append("content_upsert: table must be item_template or spell_dbc")
-        if isinstance(entry, bool) or not isinstance(entry, int) or entry <= 0:
-            issues.append("content_upsert: entry must be a positive integer")
 
     def _present(key: str) -> bool:
         return key in data and data[key] not in (None, "", [], {})
